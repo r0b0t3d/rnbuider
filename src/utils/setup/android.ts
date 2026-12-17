@@ -29,7 +29,7 @@ function insertIntoProductFlavors(gradle: string, client: string): string {
 
   // Detect indentation from existing flavor lines
   const existingLine = lines.find(l => /^\s+\w+\s*$/.test(l));
-  const indent = existingLine ? (existingLine.match(/^(\s+)/) ?? ['', '        '])[1] : '        ';
+  const indent = existingLine ? ((/^(\s+)/.exec(existingLine)) ?? ['', '        '])[1] : '        ';
 
   // Find insertion point to maintain alphabetical order
   let insertAt = lines.length - 1; // default: before last empty/closing line

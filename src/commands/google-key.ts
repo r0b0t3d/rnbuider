@@ -1,5 +1,4 @@
-/* eslint-disable no-negated-condition */
-import { Command, flags } from '@oclif/command';
+import { Command, Flags } from '@oclif/core';
 import * as shell from 'shelljs';
 import { getDirectories } from '../utils/common';
 
@@ -13,14 +12,13 @@ export default class MatchNuke extends Command {
   ];
 
   static flags = {
-    help: flags.help({ char: 'h' }),
-    client: flags.string({
+    help: Flags.help({ char: 'h' }),
+    client: Flags.string({
       char: 'c',
       description: 'Select client that you want to sync udids',
     }),
   };
 
-  static args = [{ name: 'match-check' }];
 
   async run() {
     const clients = getDirectories('./fastlane/clients');

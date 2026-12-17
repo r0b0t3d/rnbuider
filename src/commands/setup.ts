@@ -1,6 +1,5 @@
-/* eslint-disable complexity */
-/* eslint-disable no-negated-condition */
-import { Command, flags } from '@oclif/command';
+ 
+import { Command, Flags } from '@oclif/core';
 import * as fs from 'fs';
 import * as inquirer from 'inquirer';
 import * as path from 'path';
@@ -43,10 +42,9 @@ hello world from ./src/setup.ts!
   ];
 
   static flags = {
-    help: flags.help({ char: 'h' }),
+    help: Flags.help({ char: 'h' }),
   };
 
-  static args = [{ name: 'setup' }];
 
   async run() {
     const questions = [

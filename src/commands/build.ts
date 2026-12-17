@@ -1,8 +1,10 @@
-/* eslint-disable operator-linebreak */
 /* eslint-disable complexity */
-/* eslint-disable no-negated-condition */
-import { Command, flags } from '@oclif/command';
+ 
+import { Command, Flags } from '@oclif/core';
+import * as fs from 'fs';
 import * as inquirer from 'inquirer';
+import * as os from 'os';
+import * as path from 'path';
 import * as shell from 'shelljs';
 import {
   buildKeyValuePairs,
@@ -17,6 +19,24 @@ inquirer.registerPrompt(
   require('inquirer-checkbox-plus-prompt'),
 );
 
+const DEFERRED_UPLOADS: Record<
+  string,
+  { extension: string; buildOption: string; uploadOption: string; lane: string }
+> = {
+  ios: {
+    extension: 'ipa',
+    buildOption: 'ipaPath',
+    uploadOption: 'ipa',
+    lane: 'upload_ipa',
+  },
+  android: {
+    extension: 'aab',
+    buildOption: 'aabPath',
+    uploadOption: 'aab',
+    lane: 'upload_aab',
+  },
+};
+
 export default class Build extends Command {
   static description = 'Build react native apps';
 
@@ -27,73 +47,72 @@ hello world from ./src/build.ts!
   ];
 
   static flags = {
-    help: flags.help({ char: 'h' }),
-    client: flags.string({
+    help: Flags.help({ char: 'h' }),
+    client: Flags.string({
       char: 'c',
       description: 'Set client that you want to build app',
     }),
-    target: flags.string({
+    target: Flags.string({
       char: 't',
       description: 'Set the build target: android, ios or both',
       options: ['android', 'ios', 'android,ios'],
     }),
-    env: flags.string({
+    env: Flags.string({
       char: 'e',
       description: 'Set the environment: prod, staging, dev',
     }),
-    branch: flags.string({
+    branch: Flags.string({
       char: 'b',
       description: 'Set the source branch used to build the app',
     }),
-    version: flags.string({
+    version: Flags.string({
       char: 'v',
       description: 'Set the version number for this build',
     }),
-    installr: flags.string({
+    installr: Flags.string({
       char: 'i',
       description: 'If enabled, the build will be uploaded to installR',
     }),
-    distribute: flags.string({
+    distribute: Flags.string({
       char: 'd',
       description: 'Specify where to distribute app',
     }),
-    firebase: flags.boolean({
+    firebase: Flags.boolean({
       char: 'f',
       description: 'If enabled, the build will be uploaded to firebase',
     }),
-    testersIos: flags.string({
+    testersIos: Flags.string({
       char: 't',
       description: 'Tester ids for iOS distribution',
     }),
-    testersAndroid: flags.string({
+    testersAndroid: Flags.string({
       char: 'u',
       description: 'Tester ids for Android distribution',
     }),
-    gitReset: flags.boolean({
+    gitReset: Flags.boolean({
       char: 'g',
       description: 'Do git reset when building',
     }),
-    cleanup: flags.boolean({
+    cleanup: Flags.boolean({
       char: 's',
       description: 'Do cleanup when building',
     }),
-    groupsIos: flags.string({
+    groupsIos: Flags.string({
       description: 'Groups ids for iOS distribution',
     }),
-    groupsAndroid: flags.string({
+    groupsAndroid: Flags.string({
       description: 'Groups ids for Android distribution',
     }),
-    skipCheckVersion: flags.boolean({
+    skipCheckVersion: Flags.boolean({
       description: 'Skip checking current version on stores',
     }),
-    install: flags.boolean({
+    install: Flags.boolean({
       char: 'n',
       description: 'Install dependencies before building',
       default: false,
     }),
   };
 
-  static args = [{ name: 'build' }];
 
   askForMissingFields = async (flags: any) => {
     let questions = [];
@@ -113,7 +132,7 @@ hello world from ./src/build.ts!
           source: (answersSoFar: string, input: string) => {
             input = input || '';
             return new Promise(resolve => {
-              const result = clients
+              const matches = clients
                 .map(
                   client =>
                     `${client}${
@@ -125,7 +144,7 @@ hello world from ./src/build.ts!
                 .filter(client =>
                   client.toLowerCase().includes(input.toLowerCase()),
                 );
-              resolve(result);
+              resolve(matches);
             });
           },
           validate: (input: string[]) => {
@@ -329,13 +348,82 @@ hello world from ./src/build.ts!
     return result;
   };
 
-  runPlatforms(target: string[], parameters: any, otherParams: any) {
+  runPlatforms(
+    target: string[],
+    parameters: any,
+    otherParams: any,
+    client?: string,
+  ): Promise<number>[] {
+    const uploads: Promise<number>[] = [];
     target.forEach((t: string) => {
-      const cmd = `bundle exec fastlane ${t} build ${parameters.join(
+      const deferred =
+        otherParams.distribute === 'store' ? DEFERRED_UPLOADS[t] : undefined;
+      const artifactPath = deferred
+        ? path.join(
+            os.tmpdir(),
+            `rnbuilder-${client || 'app'}-${t}-${Date.now()}.${
+              deferred.extension
+            }`,
+          )
+        : undefined;
+      const buildParameters = deferred
+        ? [...parameters, `${deferred.buildOption}:"${artifactPath}"`]
+        : parameters;
+      const cmd = `bundle exec fastlane ${t} build ${buildParameters.join(
         ' ',
       )} --env ${otherParams.env}`;
       console.log({ cmd });
-      shell.exec(cmd);
+      const result = shell.exec(cmd);
+      if (
+        deferred &&
+        artifactPath &&
+        result.code === 0 &&
+        fs.existsSync(artifactPath)
+      ) {
+        const uploadParameters = [
+          ...parameters,
+          `${deferred.uploadOption}:"${artifactPath}"`,
+        ];
+        uploads.push(
+          this.upload(
+            t,
+            deferred.lane,
+            uploadParameters,
+            otherParams.env,
+            artifactPath,
+            client,
+          ),
+        );
+      }
+    });
+    return uploads;
+  }
+
+  upload(
+    platform: string,
+    lane: string,
+    parameters: string[],
+    env: string,
+    artifactPath: string,
+    client?: string,
+  ): Promise<number> {
+    const label = `[upload ${client || 'app'} ${platform}] `;
+    const child = shell.exec(
+      `bundle exec fastlane ${platform} ${lane} ${parameters.join(
+        ' ',
+      )} --env ${env}`,
+      { async: true, silent: true },
+    ) as any;
+    const print = (data: string) => { data
+        .split('\n')
+        .filter(line => line.trim())
+        .forEach(line => { console.log(`${label}${line}`); }); };
+    child.stdout.on('data', print);
+    child.stderr.on('data', print);
+    return new Promise(resolve => {
+      child.on('exit', (code: number) => {
+        fs.unlink(artifactPath, () => { resolve(code); });
+      });
     });
   }
 
@@ -343,7 +431,7 @@ hello world from ./src/build.ts!
 
   async run() {
     this.fastlaneConfigs = getFastlaneConfigs();
-    const { flags } = this.parse(Build);
+    const { flags } = await this.parse(Build);
     const params = await this.askForMissingFields(flags);
     const { client, target: originalTarget, ...otherParams } = params;
     let target = originalTarget;
@@ -387,20 +475,32 @@ hello world from ./src/build.ts!
       shell.exec('cd android && ./gradlew generateCodegenArtifactsFromSchema');
     }
 
+    const uploads: Promise<number>[] = [];
     if (client) {
       client.forEach((cl: string) => {
         const c = cl.split(' ')[0];
         shell.cd(`fastlane/clients/${c}`);
         shell.exec('pwd');
-        this.runPlatforms(target, [...parameters, `client:${c}`], otherParams);
+        uploads.push(
+          ...this.runPlatforms(
+            target,
+            [...parameters, `client:${c}`],
+            otherParams,
+            c,
+          ),
+        );
         shell.cd('../../..');
         shell.exec('pwd');
       });
     } else {
       shell.cd('fastlane');
-      this.runPlatforms(target, parameters, otherParams);
+      uploads.push(...this.runPlatforms(target, parameters, otherParams));
       shell.cd('..');
       shell.exec('pwd');
+    }
+    const codes = await Promise.all(uploads);
+    if (codes.some(code => code !== 0)) {
+      this.error('One or more uploads failed', { exit: 1 });
     }
   }
 }

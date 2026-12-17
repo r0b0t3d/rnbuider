@@ -1,4 +1,4 @@
-import * as sharp from 'sharp';
+import sharp from 'sharp';
 import * as path from 'path';
 import * as inquirer from 'inquirer';
 import { copyDir, ensureDir, normalise } from '../common';
@@ -13,7 +13,6 @@ export const prepareLaunchScreen = async ({
       type: 'list',
       name: 'launchScreen',
       message: 'What is the launch screen?',
-      // @ts-ignore
       choices: [
         {
           name: 'Icon in the middle',
@@ -118,7 +117,7 @@ export const prepareLaunchScreen = async ({
       },
       { folder: 'drawable-mdpi', size: iconSize, padding: iconPadding },
     ];
-    densities.map(({ folder, size, padding }) => {
+    await Promise.all(densities.map(({ folder, size, padding }) => {
       ensureDir(path.join(androidAssetFolder, folder));
       const logoSize = size - padding * 2;
       return sharp(androidIcon)
@@ -132,7 +131,7 @@ export const prepareLaunchScreen = async ({
         })
         .png()
         .toFile(path.join(androidAssetFolder, `${folder}/bootsplash_logo.png`));
-    });
+    }));
   }
 
   return { launchScreen, launchScreenColor };

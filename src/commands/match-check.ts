@@ -1,5 +1,4 @@
-/* eslint-disable no-negated-condition */
-import { Command, flags } from '@oclif/command';
+import { Command, Flags } from '@oclif/core';
 import * as shell from 'shelljs';
 import { getDirectories } from '../utils/common';
 import * as inquirer from 'inquirer';
@@ -18,14 +17,13 @@ export default class MatchCheck extends Command {
   ];
 
   static flags = {
-    help: flags.help({ char: 'h' }),
-    client: flags.string({
+    help: Flags.help({ char: 'h' }),
+    client: Flags.string({
       char: 'c',
       description: 'Select client that you want to check match certificates',
     }),
   };
 
-  static args = [{ name: 'match-check' }];
 
   async run() {
     const clients = getDirectories('./fastlane/clients');

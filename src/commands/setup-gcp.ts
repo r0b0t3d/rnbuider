@@ -1,11 +1,11 @@
-import { Command, flags } from '@oclif/command';
+import { Command, Flags } from '@oclif/core';
 import { runGcpSetup } from '../utils/setup/gcp';
 
 export default class SetupGcp extends Command {
   static description = 'Setup GCP service account impersonation';
 
   static flags = {
-    help: flags.help({ char: 'h' }),
+    help: Flags.help({ char: 'h' }),
   };
 
   async run() {

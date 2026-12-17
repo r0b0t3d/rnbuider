@@ -1,5 +1,4 @@
-/* eslint-disable no-negated-condition */
-import { Command, flags } from '@oclif/command';
+import { Command, Flags } from '@oclif/core';
 import * as shell from 'shelljs';
 import * as inquirer from 'inquirer';
 import { getAppVersion, getDirectories } from '../utils/common';
@@ -14,14 +13,13 @@ export default class CodePush extends Command {
   ];
 
   static flags = {
-    help: flags.help({ char: 'h' }),
-    client: flags.string({
+    help: Flags.help({ char: 'h' }),
+    client: Flags.string({
       char: 'c',
       description: 'Select client that you want to push update',
     }),
   };
 
-  static args = [{ name: 'build' }];
 
   askForMissingFields = async (flags: any) => {
     const questions = [];
@@ -69,7 +67,7 @@ export default class CodePush extends Command {
   };
 
   async run() {
-    const { flags } = this.parse(CodePush);
+    const { flags } = await this.parse(CodePush);
     const params = await this.askForMissingFields(flags);
     const { client, target, env } = params;
     let envPath = 'fastlane';
@@ -77,7 +75,10 @@ export default class CodePush extends Command {
       envPath += `/clients/${client}/fastlane`;
     }
     const appVersion = getAppVersion(env, client, target);
-    require('dotenv').config({ path: process.cwd() + '/' + envPath + '/.env' });
+    require('dotenv').config({
+      path: process.cwd() + '/' + envPath + '/.env',
+      quiet: true,
+    });
 
     const project =
       target === 'ios'

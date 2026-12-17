@@ -6,37 +6,33 @@
   "bin": "./bin/run",
   "bugs": "https://github.com/r0b0t3d/rnbuilder/issues",
   "dependencies": {
-    "@oclif/command": "^1",
-    "@oclif/config": "^1",
-    "@oclif/plugin-help": "^3",
-    "dotenv": "^10.0.0",
+    "@oclif/core": "^5",
+    "@oclif/plugin-help": "^7",
+    "dotenv": "^18",
     "inquirer": "^8.0.0",
     "inquirer-checkbox-plus-prompt": "^1.4.1",
-    "sharp": "^0.31.3",
-    "shelljs": "^0.8.4",
-    "tslib": "^1"
+    "sharp": "^0.35",
+    "shelljs": "^0.10",
+    "tslib": "^2"
   },
   "devDependencies": {
-    "@oclif/dev-cli": "^1",
-    "@oclif/test": "^1",
-    "@types/chai": "^4",
-    "@types/inquirer": "^7.3.1",
-    "@types/mocha": "^5",
-    "@types/node": "18.11.18",
-    "@types/sharp": "^0.31.1",
-    "@types/shelljs": "^0.8.8",
-    "chai": "^4",
-    "eslint": "^5.13",
-    "eslint-config-oclif": "^3.1",
-    "eslint-config-oclif-typescript": "^0.1",
-    "globby": "^10",
-    "mocha": "^5",
-    "nyc": "^14",
-    "ts-node": "^8",
-    "typescript": "^3.3"
+    "@types/chai": "^5",
+    "@types/inquirer": "^8",
+    "@types/mocha": "^10",
+    "@types/node": "^22",
+    "@types/shelljs": "^0.10",
+    "chai": "^6",
+    "eslint": "^10",
+    "eslint-config-oclif": "^7",
+    "globby": "^17",
+    "mocha": "^12",
+    "nyc": "^18",
+    "oclif": "^6",
+    "ts-node": "^10",
+    "typescript": "^6"
   },
   "engines": {
-    "node": ">=16.7.0"
+    "node": ">=22.12.0"
   },
   "files": [
     "/bin",
@@ -61,10 +57,10 @@
   "repository": "r0b0t3d/rnbuilder",
   "scripts": {
     "postpack": "rm -f oclif.manifest.json",
-    "posttest": "eslint . --ext .ts --config .eslintrc",
-    "prepack": "rm -rf lib && tsc -b && oclif-dev manifest && oclif-dev readme",
+    "posttest": "eslint .",
+    "prepack": "rm -rf lib && tsc -b && oclif manifest && oclif readme",
     "test": "nyc --extension .ts mocha --forbid-only \"test/**/*.test.ts\"",
-    "version": "oclif-dev readme && git add README.md"
+    "version": "oclif readme && git add README.md"
   },
   "types": "lib/index.d.ts",
   "packageManager": "yarn@3.6.4+sha512.e70835d4d6d62c07be76b3c1529cb640c7443f0fe434ef4b6478a5a399218cbaf1511b396b3c56eb03bc86424cff2320f6167ad2fde273aa0df6e60b7754029f"

@@ -9,7 +9,7 @@ export const getDirectories = (path: string) => {
       .readdirSync(path)
       .filter(file => fs.statSync(`${path}/${file}`).isDirectory());
     return directories;
-  } catch (error) {}
+  } catch {}
   return [];
 };
 
@@ -44,7 +44,7 @@ export const getAppVersion = (env: string, client?: string, target = 'ios') => {
   let version = defaultVersion;
   if (client) {
     const clientVersion = appVersions[client];
-    if (clientVersion && clientVersion[target]) {
+    if (clientVersion?.[target]) {
       version = clientVersion[target];
     }
   } else if (appVersions[target]) {
@@ -55,7 +55,7 @@ export const getAppVersion = (env: string, client?: string, target = 'ios') => {
 
 export const copyDir = (src: string, dest: string, force = true) =>
   new Promise((resolve, reject) => {
-    fs.cp(src, dest, { recursive: true, force }, (err: any) => {
+    fs.cp(src, dest, { recursive: true, force }, err => {
       if (err) {
         reject(err);
       } else {
@@ -74,7 +74,7 @@ export const exists = (path: string) => fs.existsSync(path);
 
 export const copyFile = (srcFile: string, destFile: string) =>
   new Promise((resolve, reject) => {
-    fs.cp(srcFile, destFile, (err: any) => {
+    fs.cp(srcFile, destFile, err => {
       if (err) {
         reject(err);
       } else {

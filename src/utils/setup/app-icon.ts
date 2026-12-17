@@ -1,11 +1,11 @@
 import * as inquirer from 'inquirer';
 import * as path from 'path';
-import * as sharp from 'sharp';
+import sharp from 'sharp';
 import { copyDir, normalise } from '../common';
 import { generateAndroidIcons } from './android-icon';
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
-  const match = hex.trim().replace(/^#/, '').match(/^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+  const match = /^([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim().replace(/^#/, ''));
   if (!match) {
     return { r: 255, g: 255, b: 255 };
   }

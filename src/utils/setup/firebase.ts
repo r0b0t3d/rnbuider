@@ -136,6 +136,6 @@ export const provisionFirebase = async ({
     },
   ]);
   if (apnsKey) {
-    shell.exec('bundle exec fastlane sync_apns_key', { cwd: fastlaneDir } as any);
+    shell.exec('bundle exec fastlane sync_apns_key', { cwd: fastlaneDir });
   }
 };

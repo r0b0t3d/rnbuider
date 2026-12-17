@@ -1,5 +1,4 @@
-/* eslint-disable no-negated-condition */
-import { Command } from '@oclif/command';
+import { Command } from '@oclif/core';
 import * as shell from 'shelljs';
 
 export default class Initialize extends Command {
@@ -13,7 +12,6 @@ initialize environment for first run from ./src/initialize.ts!
 
   static flags = {};
 
-  static args = [];
 
   async run() {
     // Get the project root directory
