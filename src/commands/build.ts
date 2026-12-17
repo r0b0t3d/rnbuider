@@ -21,6 +21,12 @@ inquirer.registerPrompt(
 
 const UPLOAD_ATTEMPTS = 3;
 const UPLOAD_RETRY_DELAY_MS = 30_000;
+const UPLOAD_START_DELAY_MS = 15_000;
+
+const sleep = (ms: number) =>
+  new Promise<void>(resolve => {
+    setTimeout(resolve, ms);
+  });
 
 const DEFERRED_UPLOADS: Record<
   string,
@@ -417,6 +423,7 @@ hello world from ./src/build.ts!
     const command = `bundle exec fastlane ${platform} ${lane} ${parameters.join(
       ' ',
     )} --env ${env}`;
+    await sleep(UPLOAD_START_DELAY_MS);
     let code = 1;
     for (let attempt = 1; attempt <= UPLOAD_ATTEMPTS; attempt++) {
       code = await this.runUpload(
@@ -432,9 +439,7 @@ hello world from ./src/build.ts!
 
       console.log(`${label}attempt ${attempt}/${UPLOAD_ATTEMPTS} failed`);
       if (attempt < UPLOAD_ATTEMPTS) {
-        await new Promise(resolve => {
-          setTimeout(resolve, UPLOAD_RETRY_DELAY_MS);
-        });
+        await sleep(UPLOAD_RETRY_DELAY_MS);
       }
     }
 
