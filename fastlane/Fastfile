@@ -531,9 +531,10 @@ platform :ios do
 
   error do |lane, exception|
     puts exception
+    next if lane == :upload_ipa && ENV['UPLOAD_FINAL_ATTEMPT'] != 'true'
     send_message(
       title: "#{ENV['CLIENT']} ios",
-      description: "Failure ❌ #{exception}",
+      description: "#{lane == :upload_ipa ? 'Upload failed' : 'Failure'} ❌ #{exception}",
       color: '#E70000',
       mention_users: ENV['DISCORD_MENTION_USERS'],
     )
@@ -784,6 +785,7 @@ platform :android do
 
   error do |lane, exception|
     puts exception
+    next if lane == :upload_aab && ENV['UPLOAD_FINAL_ATTEMPT'] != 'true'
     error_fields = []
     if ENV['GOOGLE_CONSOLE_LINK'] && !ENV['GOOGLE_CONSOLE_LINK'].empty?
       error_fields << {
@@ -794,7 +796,7 @@ platform :android do
     end
     send_message(
       title: "#{ENV['CLIENT']} android",
-      description: "Failure ❌ #{exception}",
+      description: "#{lane == :upload_aab ? 'Upload failed' : 'Failure'} ❌ #{exception}",
       color: '#E70000',
       mention_users: ENV['DISCORD_MENTION_USERS'],
       fields: error_fields,

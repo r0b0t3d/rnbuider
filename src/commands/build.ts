@@ -19,6 +19,9 @@ inquirer.registerPrompt(
   require('inquirer-checkbox-plus-prompt'),
 );
 
+const UPLOAD_ATTEMPTS = 3;
+const UPLOAD_RETRY_DELAY_MS = 30_000;
+
 const DEFERRED_UPLOADS: Record<
   string,
   { extension: string; buildOption: string; uploadOption: string; lane: string }
@@ -399,7 +402,7 @@ hello world from ./src/build.ts!
     return uploads;
   }
 
-  upload(
+  async upload(
     platform: string,
     lane: string,
     parameters: string[],
@@ -407,27 +410,85 @@ hello world from ./src/build.ts!
     artifactPath: string,
     client?: string,
   ): Promise<number> {
-    const label = `[upload ${client || 'app'} ${platform}] `;
-    const child = shell.exec(
-      `bundle exec fastlane ${platform} ${lane} ${parameters.join(
-        ' ',
-      )} --env ${env}`,
-      { async: true, silent: true },
-    ) as any;
-    const print = (data: string) => { data
+    this.uploadStarted++;
+    const label = `[upload ${this.uploadStarted}/${this.uploadTotal} ${
+      client || 'app'
+    } ${platform}] `;
+    const command = `bundle exec fastlane ${platform} ${lane} ${parameters.join(
+      ' ',
+    )} --env ${env}`;
+    let code = 1;
+    for (let attempt = 1; attempt <= UPLOAD_ATTEMPTS; attempt++) {
+      code = await this.runUpload(
+        command,
+        label,
+        attempt === UPLOAD_ATTEMPTS,
+      );
+      if (code === 0) {
+        fs.rmSync(artifactPath, { force: true });
+        this.logUploadFinished(label, 'uploaded');
+        return 0;
+      }
+
+      console.log(`${label}attempt ${attempt}/${UPLOAD_ATTEMPTS} failed`);
+      if (attempt < UPLOAD_ATTEMPTS) {
+        await new Promise(resolve => {
+          setTimeout(resolve, UPLOAD_RETRY_DELAY_MS);
+        });
+      }
+    }
+
+    console.log(`${label}upload failed. File kept at ${artifactPath}`);
+    console.log(`${label}retry with: ${command}`);
+    this.logUploadFinished(label, 'failed');
+    return code;
+  }
+
+  logUploadFinished(label: string, result: string) {
+    this.uploadFinished++;
+    console.log(
+      `${label}${result} (${this.uploadFinished}/${this.uploadTotal} finished)`,
+    );
+  }
+
+  runUpload(
+    command: string,
+    label: string,
+    finalAttempt: boolean,
+  ): Promise<number> {
+    const child = shell.exec(command, {
+      async: true,
+      silent: true,
+      env: {
+        ...process.env,
+        UPLOAD_FINAL_ATTEMPT: String(finalAttempt),
+      },
+    }) as any;
+    const print = (data: string) => {
+      data
         .split('\n')
         .filter(line => line.trim())
-        .forEach(line => { console.log(`${label}${line}`); }); };
+        .forEach(line => {
+          console.log(`${label}${line}`);
+        });
+    };
+
     child.stdout.on('data', print);
     child.stderr.on('data', print);
     return new Promise(resolve => {
       child.on('exit', (code: number) => {
-        fs.unlink(artifactPath, () => { resolve(code); });
+        resolve(code);
       });
     });
   }
 
   fastlaneConfigs: any;
+
+  uploadTotal = 0;
+
+  uploadStarted = 0;
+
+  uploadFinished = 0;
 
   async run() {
     this.fastlaneConfigs = getFastlaneConfigs();
@@ -473,6 +534,10 @@ hello world from ./src/build.ts!
             : 'yarn install';
       shell.exec(installCmd);
       shell.exec('cd android && ./gradlew generateCodegenArtifactsFromSchema');
+    }
+
+    if (otherParams.distribute === 'store') {
+      this.uploadTotal = (client ? client.length : 1) * target.length;
     }
 
     const uploads: Promise<number>[] = [];
