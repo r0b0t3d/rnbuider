@@ -100,8 +100,8 @@ private_lane :sync_git do |options|
 end
 
 platform :ios do
-  before_all do
-    ensure_temp_keychain "rnbuilder"
+  before_all do |lane|
+    ensure_temp_keychain "rnbuilder" unless lane == :upload_ipa
     @api_key = get_api_key
   end
 
@@ -295,18 +295,6 @@ platform :ios do
     service_extensions.each do |ext|
       app_identifier << "#{app_id}.#{ext}"
     end
-    if ENV['SKIP_CHECKING_APP_ID'] != 'true'
-      # ✅ Ensure all app identifiers exist in Developer Portal
-      app_identifier.each do |id|
-        produce(
-          username: ENV['APPLE_ID'],
-          team_id: ENV['APPLE_TEAM_ID'],   # 👈 add this
-          app_identifier: id,
-          app_name: id.split('.').last, # use target name for readability
-          skip_itc: true # don’t create App Store Connect entry for extensions
-        )
-      end
-    end
     # Provisioning profiles for main app + extensions
     match_with_renewal(
       app_identifier: app_identifier,
@@ -317,7 +305,7 @@ platform :ios do
       git_url: ENV['MATCH_GIT_URL'],
       git_branch: ENV['CLIENT'],
       force_for_new_devices: true,
-      readonly: ENV['MATCH_READONLY'],
+      readonly: ENV['MATCH_READONLY'] ? ENV['MATCH_READONLY'] == 'true' : options[:distribute] == 'store',
       keychain_name: 'rnbuilder',
       keychain_password: 'rnbuilder',
     )
@@ -364,25 +352,57 @@ platform :ios do
       end
     end
 
-    if options[:distribute] == 'store'
-      upload_to_app_store(
-        username: ENV['APPLE_ID'],
-        app_identifier: ENV['APP_IDENTIFIER'],
-        team_id: ENV['ITC_TEAM_ID'],
-        api_key: @api_key,
-        submit_for_review: false,
-        skip_screenshots: true,
-        skip_metadata: true,
-        run_precheck_before_submit: false,
+    if options[:distribute] == 'store' && options[:ipaPath]
+      FileUtils.cp(file, options[:ipaPath])
+    else
+      if options[:distribute] == 'store'
+        upload_store_binary(ipa: file)
+      end
+
+      send_message(
+        title: "#{ENV['CLIENT']} ios",
+        description: "Success ✅",
+        fields: [{
+          name: "Version",
+          value: "#{platform_version["version"]} (#{platform_version["build"]})",
+          inline: true,
+        }, {
+          name: "Environment",
+          value: options[:env],
+          inline: true,
+        }],
+        color: '#00C40F',
+        mention_users: ENV['DISCORD_MENTION_USERS'],
       )
     end
+    reset_git_repo(force: true, skip_clean: true)
+  end
 
+  private_lane :upload_store_binary do |options|
+    upload_to_app_store(
+      username: ENV['APPLE_ID'],
+      app_identifier: ENV['APP_IDENTIFIER'],
+      team_id: ENV['ITC_TEAM_ID'],
+      api_key: @api_key,
+      ipa: options[:ipa],
+      submit_for_review: false,
+      skip_screenshots: true,
+      skip_metadata: true,
+      run_precheck_before_submit: false,
+    )
+  end
+
+  desc "Upload a built IPA to App Store Connect"
+  lane :upload_ipa do |options|
+    version = get_ipa_info_plist_value(ipa: options[:ipa], key: "CFBundleShortVersionString")
+    build = get_ipa_info_plist_value(ipa: options[:ipa], key: "CFBundleVersion")
+    upload_store_binary(ipa: options[:ipa])
     send_message(
       title: "#{ENV['CLIENT']} ios",
       description: "Success ✅",
       fields: [{
         name: "Version",
-        value: "#{platform_version["version"]} (#{platform_version["build"]})",
+        value: "#{version} (#{build})",
         inline: true,
       }, {
         name: "Environment",
@@ -392,7 +412,6 @@ platform :ios do
       color: '#00C40F',
       mention_users: ENV['DISCORD_MENTION_USERS'],
     )
-    reset_git_repo(force: true, skip_clean: true)
   end
 
   desc "Submit for review"
@@ -653,44 +672,72 @@ platform :android do
         groups: options[:groupsAndroid],
       )
     end
-    if options[:distribute] == 'store'
-      play_store_params = {
-        track: 'production',
-        release_status: ENV['RELEASE_STATUS'] || 'completed',
-        skip_upload_changelogs: false,
-        skip_upload_apk: true,
-        skip_upload_metadata: true,
-        skip_upload_images: true,
-        skip_upload_screenshots: true,
-        package_name: ENV["APP_IDENTIFIER_ANDROID"] || ENV["APP_IDENTIFIER"],
-      }
-      if ENV["JSON_KEY_FILE"]
-        play_store_params[:json_key] = ENV["JSON_KEY_FILE"]
-      end
-      upload_to_play_store(play_store_params)
+    if options[:distribute] == 'store' && options[:aabPath]
+      FileUtils.cp(Actions.lane_context[SharedValues::GRADLE_AAB_OUTPUT_PATH], options[:aabPath])
+    else
+      upload_play_store_binary if options[:distribute] == 'store'
+      send_android_success(
+        version: platform_version["version"],
+        build: platform_version["build"],
+        env: options[:env],
+        google_console: google_console,
+      )
     end
-    success_fields = [{
+    reset_git_repo(force: true, skip_clean: true)
+  end
+
+  private_lane :upload_play_store_binary do |options|
+    play_store_params = {
+      track: 'production',
+      release_status: ENV['RELEASE_STATUS'] || 'completed',
+      skip_upload_changelogs: false,
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      package_name: ENV["APP_IDENTIFIER_ANDROID"] || ENV["APP_IDENTIFIER"],
+    }
+    if ENV["JSON_KEY_FILE"]
+      play_store_params[:json_key] = ENV["JSON_KEY_FILE"]
+    end
+    play_store_params[:aab] = options[:aab] if options[:aab]
+    upload_to_play_store(play_store_params)
+  end
+
+  private_lane :send_android_success do |options|
+    fields = [{
       name: "Version",
-      value: "#{platform_version["version"]} (#{platform_version["build"]})",
+      value: "#{options[:version]} (#{options[:build]})",
       inline: true,
     }, {
       name: "Environment",
       value: options[:env],
       inline: true,
     }]
-    success_fields << {
+    fields << {
       name: "Google Console",
-      value: google_console,
+      value: options[:google_console],
       inline: false,
-    } if google_console
+    } if options[:google_console]
     send_message(
       title: "#{ENV['CLIENT']} android",
       description: "Success ✅",
       color: '#00C40F',
       mention_users: ENV['DISCORD_MENTION_USERS'],
-      fields: success_fields,
+      fields: fields,
     )
-    reset_git_repo(force: true, skip_clean: true)
+  end
+
+  desc "Upload a built AAB to Play Store"
+  lane :upload_aab do |options|
+    local_version = get_local_version(options[:json_file], options[:client], 'android')
+    upload_play_store_binary(aab: options[:aab])
+    send_android_success(
+      version: local_version["version"],
+      build: local_version["build"],
+      env: options[:env],
+      google_console: get_google_console(options[:json_file], options[:client]),
+    )
   end
 
   desc "Update Store Listing"
