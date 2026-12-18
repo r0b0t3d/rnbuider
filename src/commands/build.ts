@@ -13,6 +13,7 @@ import {
   getJsonFile,
   getTesterGroups,
 } from '../utils/common';
+import { DEFERRED_UPLOADS } from '../utils/uploads';
 
 inquirer.registerPrompt(
   'checkbox-plus',
@@ -27,24 +28,6 @@ const sleep = (ms: number) =>
   new Promise<void>(resolve => {
     setTimeout(resolve, ms);
   });
-
-const DEFERRED_UPLOADS: Record<
-  string,
-  { extension: string; buildOption: string; uploadOption: string; lane: string }
-> = {
-  ios: {
-    extension: 'ipa',
-    buildOption: 'ipaPath',
-    uploadOption: 'ipa',
-    lane: 'upload_ipa',
-  },
-  android: {
-    extension: 'aab',
-    buildOption: 'aabPath',
-    uploadOption: 'aab',
-    lane: 'upload_aab',
-  },
-};
 
 export default class Build extends Command {
   static description = 'Build react native apps';
