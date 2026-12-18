@@ -11,6 +11,7 @@ React Native builder tool
 <!-- toc -->
 * [rnbuilder](#rnbuilder)
 * [Setup](#setup)
+* [Store uploads](#store-uploads)
 * [Usage](#usage)
 * [Commands](#commands)
 <!-- tocstop -->
@@ -31,6 +32,30 @@ Each client `.env` must set `GOOGLE_APPLICATION_CREDENTIALS` pointing to the SA'
 Google Play Console limits one service account to 10 developer accounts — use multiple SAs for more clients.
 
 See [docs/gcp-service-account-impersonation.md](docs/gcp-service-account-impersonation.md) for full setup, adding new service accounts, client mapping, and troubleshooting.
+
+# Store uploads
+
+With `--distribute store`, rnbuilder builds each client, then uploads the IPA or AAB in the background. The next build starts while the previous upload runs. A failed upload retries 3 times. After 3 failures, rnbuilder keeps the file and prints a `retry with:` command.
+
+## Watch uploads in tmux
+
+Upload output goes to `fastlane/logs/upload.log` in the project where you run rnbuilder. The main console shows only short status lines. rnbuilder clears the log at the start of each store run.
+
+1. Start the build in one tmux window.
+2. Create a second window: `Ctrl-b c`.
+3. In the second window, go to the project folder and run:
+
+   ```sh-session
+   $ tail -f fastlane/logs/upload.log
+   ```
+
+4. Switch between the windows: `Ctrl-b n` (next) and `Ctrl-b p` (previous).
+
+Inside tmux, rnbuilder also shows the upload state in the status bar, for example `uploads: 1 running, 1/3 done, 0 failed`. When the run ends, rnbuilder restores your own `status-right`. If you stop rnbuilder with `Ctrl-C`, the status stays set. Reset it with:
+
+```sh-session
+$ tmux set-option -u status-right
+```
 
 # Usage
 

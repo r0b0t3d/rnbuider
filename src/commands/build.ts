@@ -1,6 +1,6 @@
 /* eslint-disable complexity */
- 
 import { Command, Flags } from '@oclif/core';
+import { spawn, spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as inquirer from 'inquirer';
 import * as os from 'os';
@@ -21,7 +21,7 @@ inquirer.registerPrompt(
 
 const UPLOAD_ATTEMPTS = 3;
 const UPLOAD_RETRY_DELAY_MS = 30_000;
-const UPLOAD_START_DELAY_MS = 15_000;
+const FASTLANE_STARTUP_WINDOW_MS = 20_000;
 
 const sleep = (ms: number) =>
   new Promise<void>(resolve => {
@@ -357,14 +357,15 @@ hello world from ./src/build.ts!
     return result;
   };
 
-  runPlatforms(
+  async runPlatforms(
     target: string[],
     parameters: any,
     otherParams: any,
     client?: string,
-  ): Promise<number>[] {
+  ): Promise<Promise<number>[]> {
     const uploads: Promise<number>[] = [];
-    target.forEach((t: string) => {
+    const cwd = process.cwd();
+    for (const t of target) {
       const deferred =
         otherParams.distribute === 'store' ? DEFERRED_UPLOADS[t] : undefined;
       const artifactPath = deferred
@@ -382,11 +383,15 @@ hello world from ./src/build.ts!
         ' ',
       )} --env ${otherParams.env}`;
       console.log({ cmd });
-      const result = shell.exec(cmd);
+      const buildCode = await this.runBuild(
+        cmd,
+        cwd,
+        `${client || 'app'} ${t}`,
+      );
       if (
         deferred &&
         artifactPath &&
-        result.code === 0 &&
+        buildCode === 0 &&
         fs.existsSync(artifactPath)
       ) {
         const uploadParameters = [
@@ -400,11 +405,13 @@ hello world from ./src/build.ts!
             uploadParameters,
             otherParams.env,
             artifactPath,
+            cwd,
             client,
           ),
         );
       }
-    });
+    }
+
     return uploads;
   }
 
@@ -414,21 +421,23 @@ hello world from ./src/build.ts!
     parameters: string[],
     env: string,
     artifactPath: string,
+    cwd: string,
     client?: string,
   ): Promise<number> {
     this.uploadStarted++;
+    this.updateUploadStatus();
     const label = `[upload ${this.uploadStarted}/${this.uploadTotal} ${
       client || 'app'
     } ${platform}] `;
     const command = `bundle exec fastlane ${platform} ${lane} ${parameters.join(
       ' ',
     )} --env ${env}`;
-    await sleep(UPLOAD_START_DELAY_MS);
     let code = 1;
     for (let attempt = 1; attempt <= UPLOAD_ATTEMPTS; attempt++) {
       code = await this.runUpload(
         command,
         label,
+        cwd,
         attempt === UPLOAD_ATTEMPTS,
       );
       if (code === 0) {
@@ -449,20 +458,78 @@ hello world from ./src/build.ts!
     return code;
   }
 
+  async acquireStartup(): Promise<() => void> {
+    const previous = this.startupGate;
+    let release!: () => void;
+    this.startupGate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    await previous;
+    return () => {
+      setTimeout(release, FASTLANE_STARTUP_WINDOW_MS);
+    };
+  }
+
+  async runBuild(
+    command: string,
+    cwd: string,
+    logPrefix: string,
+  ): Promise<number> {
+    const releaseStartup = await this.acquireStartup();
+    const child = spawn(command, {
+      cwd,
+      shell: true,
+      stdio: 'inherit',
+      env: { ...process.env, RNBUILDER_LOG_PREFIX: logPrefix },
+    });
+    releaseStartup();
+    return new Promise(resolve => {
+      child.on('exit', code => {
+        resolve(code ?? 1);
+      });
+    });
+  }
+
   logUploadFinished(label: string, result: string) {
     this.uploadFinished++;
+    if (result === 'failed') {
+      this.uploadFailed++;
+    }
+
+    this.updateUploadStatus();
     console.log(
       `${label}${result} (${this.uploadFinished}/${this.uploadTotal} finished)`,
     );
   }
 
-  runUpload(
+  updateUploadStatus() {
+    if (!process.env.TMUX) {
+      return;
+    }
+
+    const running = this.uploadStarted - this.uploadFinished;
+    const text = `uploads: ${running} running, ${this.uploadFinished}/${this.uploadTotal} done, ${this.uploadFailed} failed `;
+    spawnSync('tmux', ['set-option', 'status-right-length', '100']);
+    spawnSync('tmux', ['set-option', 'status-right', text]);
+  }
+
+  clearUploadStatus() {
+    if (process.env.TMUX) {
+      spawnSync('tmux', ['set-option', '-u', 'status-right']);
+      spawnSync('tmux', ['set-option', '-u', 'status-right-length']);
+    }
+  }
+
+  async runUpload(
     command: string,
     label: string,
+    cwd: string,
     finalAttempt: boolean,
   ): Promise<number> {
+    const releaseStartup = await this.acquireStartup();
     const child = shell.exec(command, {
       async: true,
+      cwd,
       silent: true,
       env: {
         ...process.env,
@@ -474,12 +541,13 @@ hello world from ./src/build.ts!
         .split('\n')
         .filter(line => line.trim())
         .forEach(line => {
-          console.log(`${label}${line}`);
+          fs.appendFileSync(this.uploadLog, `${label}${line}\n`);
         });
     };
 
     child.stdout.on('data', print);
     child.stderr.on('data', print);
+    releaseStartup();
     return new Promise(resolve => {
       child.on('exit', (code: number) => {
         resolve(code);
@@ -489,11 +557,17 @@ hello world from ./src/build.ts!
 
   fastlaneConfigs: any;
 
+  startupGate: Promise<void> = Promise.resolve();
+
   uploadTotal = 0;
 
   uploadStarted = 0;
 
   uploadFinished = 0;
+
+  uploadFailed = 0;
+
+  uploadLog = '';
 
   async run() {
     this.fastlaneConfigs = getFastlaneConfigs();
@@ -543,32 +617,41 @@ hello world from ./src/build.ts!
 
     if (otherParams.distribute === 'store') {
       this.uploadTotal = (client ? client.length : 1) * target.length;
+      this.uploadLog = path.join(process.cwd(), 'fastlane/logs/upload.log');
+      fs.mkdirSync(path.dirname(this.uploadLog), { recursive: true });
+      fs.writeFileSync(this.uploadLog, '');
+      console.log(`Upload log: tail -f ${this.uploadLog}`);
+      this.updateUploadStatus();
     }
 
     const uploads: Promise<number>[] = [];
     if (client) {
-      client.forEach((cl: string) => {
+      for (const cl of client) {
         const c = cl.split(' ')[0];
         shell.cd(`fastlane/clients/${c}`);
         shell.exec('pwd');
         uploads.push(
-          ...this.runPlatforms(
+          ...(await this.runPlatforms(
             target,
             [...parameters, `client:${c}`],
             otherParams,
             c,
-          ),
+          )),
         );
         shell.cd('../../..');
         shell.exec('pwd');
-      });
+      }
     } else {
       shell.cd('fastlane');
-      uploads.push(...this.runPlatforms(target, parameters, otherParams));
+      uploads.push(
+        ...(await this.runPlatforms(target, parameters, otherParams)),
+      );
       shell.cd('..');
       shell.exec('pwd');
     }
+
     const codes = await Promise.all(uploads);
+    this.clearUploadStatus();
     if (codes.some(code => code !== 0)) {
       this.error('One or more uploads failed', { exit: 1 });
     }

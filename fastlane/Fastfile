@@ -3,6 +3,14 @@ require 'json'
 require "fileutils"
 require "tmpdir"
 
+module RnbuilderLogPrefix
+  def format_string(*args)
+    prefix = ENV['RNBUILDER_LOG_PREFIX'].to_s
+    prefix.empty? ? super : "#{super}[#{prefix}] "
+  end
+end
+FastlaneCore::Shell.prepend(RnbuilderLogPrefix)
+
 # Match raises "certificate 'ID.cer' is not valid" when the stored cert is expired.
 # Remove that cert and every profile (all are bound to it) from the match repo branch,
 # then rerun match with write access so it creates a new cert and profiles.
