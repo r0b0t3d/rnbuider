@@ -383,11 +383,12 @@ hello world from ./src/build.ts!
         ' ',
       )} --env ${otherParams.env}`;
       console.log({ cmd });
-      const buildCode = await this.runBuild(
-        cmd,
-        cwd,
-        `${client || 'app'} ${t}`,
-      );
+      this.currentBuild = `${client || 'app'} ${t}`;
+      this.updateStatus();
+      const buildCode = await this.runBuild(cmd, cwd, this.currentBuild);
+      this.currentBuild = '';
+      this.buildDone++;
+      this.updateStatus();
       if (
         deferred &&
         artifactPath &&
@@ -425,7 +426,7 @@ hello world from ./src/build.ts!
     client?: string,
   ): Promise<number> {
     this.uploadStarted++;
-    this.updateUploadStatus();
+    this.updateStatus();
     const label = `[upload ${this.uploadStarted}/${this.uploadTotal} ${
       client || 'app'
     } ${platform}] `;
@@ -496,24 +497,39 @@ hello world from ./src/build.ts!
       this.uploadFailed++;
     }
 
-    this.updateUploadStatus();
+    this.updateStatus();
     console.log(
       `${label}${result} (${this.uploadFinished}/${this.uploadTotal} finished)`,
     );
   }
 
-  updateUploadStatus() {
+  updateStatus() {
     if (!process.env.TMUX) {
       return;
     }
 
-    const running = this.uploadStarted - this.uploadFinished;
-    const text = `uploads: ${running} running, ${this.uploadFinished}/${this.uploadTotal} done, ${this.uploadFailed} failed `;
+    const parts: string[] = [];
+    if (this.currentBuild) {
+      parts.push(
+        `building ${this.buildDone + 1}/${this.buildTotal} ${this.currentBuild}`,
+      );
+    } else if (this.buildTotal) {
+      parts.push(`builds ${this.buildDone}/${this.buildTotal} done`);
+    }
+
+    if (this.uploadTotal) {
+      const running = this.uploadStarted - this.uploadFinished;
+      parts.push(
+        `uploads: ${running} running, ${this.uploadFinished}/${this.uploadTotal} done, ${this.uploadFailed} failed`,
+      );
+    }
+
+    const text = `${parts.join(' | ')} `;
     spawnSync('tmux', ['set-option', 'status-right-length', '100']);
     spawnSync('tmux', ['set-option', 'status-right', text]);
   }
 
-  clearUploadStatus() {
+  clearStatus() {
     if (process.env.TMUX) {
       spawnSync('tmux', ['set-option', '-u', 'status-right']);
       spawnSync('tmux', ['set-option', '-u', 'status-right-length']);
@@ -558,6 +574,12 @@ hello world from ./src/build.ts!
   fastlaneConfigs: any;
 
   startupGate: Promise<void> = Promise.resolve();
+
+  buildTotal = 0;
+
+  buildDone = 0;
+
+  currentBuild = '';
 
   uploadTotal = 0;
 
@@ -615,13 +637,15 @@ hello world from ./src/build.ts!
       shell.exec('cd android && ./gradlew generateCodegenArtifactsFromSchema');
     }
 
+    this.buildTotal = (client ? client.length : 1) * target.length;
+    this.updateStatus();
     if (otherParams.distribute === 'store') {
       this.uploadTotal = (client ? client.length : 1) * target.length;
       this.uploadLog = path.join(process.cwd(), 'fastlane/logs/upload.log');
       fs.mkdirSync(path.dirname(this.uploadLog), { recursive: true });
       fs.writeFileSync(this.uploadLog, '');
       console.log(`Upload log: tail -f ${this.uploadLog}`);
-      this.updateUploadStatus();
+      this.updateStatus();
     }
 
     const uploads: Promise<number>[] = [];
@@ -651,7 +675,7 @@ hello world from ./src/build.ts!
     }
 
     const codes = await Promise.all(uploads);
-    this.clearUploadStatus();
+    this.clearStatus();
     if (codes.some(code => code !== 0)) {
       this.error('One or more uploads failed', { exit: 1 });
     }
