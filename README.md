@@ -65,7 +65,7 @@ $ npm install -g rnbuilder
 $ rnbuilder COMMAND
 running command...
 $ rnbuilder (--version)
-rnbuilder/0.6.91 darwin-arm64 node-v24.13.0
+rnbuilder/0.6.92 darwin-arm64 node-v24.13.0
 $ rnbuilder --help [COMMAND]
 USAGE
   $ rnbuilder COMMAND
@@ -89,6 +89,7 @@ USAGE
 * [`rnbuilder setup-gcp`](#rnbuilder-setup-gcp)
 * [`rnbuilder submit-review`](#rnbuilder-submit-review)
 * [`rnbuilder sync-udids`](#rnbuilder-sync-udids)
+* [`rnbuilder upload`](#rnbuilder-upload)
 
 ## `rnbuilder build`
 
@@ -128,7 +129,7 @@ EXAMPLES
   hello world from ./src/build.ts!
 ```
 
-_See code: [src/commands/build.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.91/src/commands/build.ts)_
+_See code: [src/commands/build.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.92/src/commands/build.ts)_
 
 ## `rnbuilder check-version`
 
@@ -150,7 +151,7 @@ EXAMPLES
       Nuke certificates ./src/match-check.ts!
 ```
 
-_See code: [src/commands/check-version.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.91/src/commands/check-version.ts)_
+_See code: [src/commands/check-version.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.92/src/commands/check-version.ts)_
 
 ## `rnbuilder codepush`
 
@@ -172,7 +173,7 @@ EXAMPLES
       Push changes to existing apps ./src/firebase-sync-udids.ts!
 ```
 
-_See code: [src/commands/codepush.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.91/src/commands/codepush.ts)_
+_See code: [src/commands/codepush.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.92/src/commands/codepush.ts)_
 
 ## `rnbuilder google-key`
 
@@ -194,7 +195,7 @@ EXAMPLES
       Nuke certificates ./src/match-check.ts!
 ```
 
-_See code: [src/commands/google-key.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.91/src/commands/google-key.ts)_
+_See code: [src/commands/google-key.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.92/src/commands/google-key.ts)_
 
 ## `rnbuilder help [COMMAND]`
 
@@ -232,7 +233,7 @@ EXAMPLES
   initialize environment for first run from ./src/initialize.ts!
 ```
 
-_See code: [src/commands/initialize.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.91/src/commands/initialize.ts)_
+_See code: [src/commands/initialize.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.92/src/commands/initialize.ts)_
 
 ## `rnbuilder match-check`
 
@@ -254,7 +255,7 @@ EXAMPLES
       Check match certificates ./src/match-check.ts!
 ```
 
-_See code: [src/commands/match-check.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.91/src/commands/match-check.ts)_
+_See code: [src/commands/match-check.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.92/src/commands/match-check.ts)_
 
 ## `rnbuilder match-nuke`
 
@@ -276,7 +277,7 @@ EXAMPLES
       Nuke certificates ./src/match-nuke.ts!
 ```
 
-_See code: [src/commands/match-nuke.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.91/src/commands/match-nuke.ts)_
+_See code: [src/commands/match-nuke.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.92/src/commands/match-nuke.ts)_
 
 ## `rnbuilder reject-review`
 
@@ -297,7 +298,7 @@ EXAMPLES
   $ rnbuilder reject-review
 ```
 
-_See code: [src/commands/reject-review.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.91/src/commands/reject-review.ts)_
+_See code: [src/commands/reject-review.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.92/src/commands/reject-review.ts)_
 
 ## `rnbuilder setup`
 
@@ -318,7 +319,7 @@ EXAMPLES
   hello world from ./src/setup.ts!
 ```
 
-_See code: [src/commands/setup.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.91/src/commands/setup.ts)_
+_See code: [src/commands/setup.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.92/src/commands/setup.ts)_
 
 ## `rnbuilder setup-gcp`
 
@@ -335,7 +336,7 @@ DESCRIPTION
   Setup GCP service account impersonation
 ```
 
-_See code: [src/commands/setup-gcp.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.91/src/commands/setup-gcp.ts)_
+_See code: [src/commands/setup-gcp.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.92/src/commands/setup-gcp.ts)_
 
 ## `rnbuilder submit-review`
 
@@ -357,7 +358,7 @@ EXAMPLES
       Push changes to existing apps ./src/firebase-sync-udids.ts!
 ```
 
-_See code: [src/commands/submit-review.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.91/src/commands/submit-review.ts)_
+_See code: [src/commands/submit-review.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.92/src/commands/submit-review.ts)_
 
 ## `rnbuilder sync-udids`
 
@@ -379,5 +380,34 @@ EXAMPLES
       Sync device UDIDs from firebase from ./src/firebase-sync-udids.ts!
 ```
 
-_See code: [src/commands/sync-udids.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.91/src/commands/sync-udids.ts)_
+_See code: [src/commands/sync-udids.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.92/src/commands/sync-udids.ts)_
+
+## `rnbuilder upload`
+
+Upload a kept IPA or AAB to the store for one client (use after a failed upload)
+
+```
+USAGE
+  $ rnbuilder upload -c <value> [-h] [-t ios|android] [-e <value>] [-f <value>]
+
+FLAGS
+  -c, --client=<value>   (required) Client to upload for
+  -e, --env=<value>      [default: prod] Environment: prod, staging, dev
+  -f, --file=<value>     IPA or AAB to upload. Default: newest kept file for the client
+  -h, --help             Show CLI help.
+  -t, --target=<option>  [default: ios] Platform to upload
+                         <options: ios|android>
+
+DESCRIPTION
+  Upload a kept IPA or AAB to the store for one client (use after a failed upload)
+
+EXAMPLES
+  $ rnbuilder upload --client nehamsob
+
+  $ rnbuilder upload --client nehamsob --target android --env prod
+
+  $ rnbuilder upload --client nehamsob --file /path/to/app.ipa
+```
+
+_See code: [src/commands/upload.ts](https://github.com/r0b0t3d/rnbuilder/blob/v0.6.92/src/commands/upload.ts)_
 <!-- commandsstop -->
