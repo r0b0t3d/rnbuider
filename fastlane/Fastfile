@@ -343,14 +343,7 @@ platform :ios do
     end
 
     if options[:distribute] == 'firebase'
-      upload_firebase(
-        app: ENV['FIREBASE_IOS_APP'],
-        service_credentials_file: ENV['FIREBASE_SERVICE_ACCOUNT_FILE'],
-        file: file,
-        notes: options[:notes] || "Fastlane build",
-        testers: options[:testersIos],
-        groups: options[:groupsIos],
-      )
+      upload_firebase_ios(file: file, options: options) unless options[:ipaPath]
       if ENV['FIREBASE_CRASHLYTICS'] == 'true'
         dsym = Actions.lane_context[SharedValues::DSYM_OUTPUT_PATH]
         upload_symbols_to_crashlytics(
@@ -360,7 +353,7 @@ platform :ios do
       end
     end
 
-    if options[:distribute] == 'store' && options[:ipaPath]
+    if %w[store firebase].include?(options[:distribute]) && options[:ipaPath]
       FileUtils.cp(file, options[:ipaPath])
     else
       if options[:distribute] == 'store'
@@ -386,6 +379,17 @@ platform :ios do
     reset_git_repo(force: true, skip_clean: true)
   end
 
+  private_lane :upload_firebase_ios do |options|
+    upload_firebase(
+      app: ENV['FIREBASE_IOS_APP'],
+      service_credentials_file: ENV['FIREBASE_SERVICE_ACCOUNT_FILE'],
+      file: options[:file],
+      notes: options[:options][:notes] || "Fastlane build",
+      testers: options[:options][:testersIos],
+      groups: options[:options][:groupsIos],
+    )
+  end
+
   private_lane :upload_store_binary do |options|
     upload_to_app_store(
       username: ENV['APPLE_ID'],
@@ -404,7 +408,11 @@ platform :ios do
   lane :upload_ipa do |options|
     version = get_ipa_info_plist_value(ipa: options[:ipa], key: "CFBundleShortVersionString")
     build = get_ipa_info_plist_value(ipa: options[:ipa], key: "CFBundleVersion")
-    upload_store_binary(ipa: options[:ipa])
+    if options[:distribute] == 'firebase'
+      upload_firebase_ios(file: options[:ipa], options: options)
+    else
+      upload_store_binary(ipa: options[:ipa])
+    end
     send_message(
       title: "#{ENV['CLIENT']} ios",
       description: "Success ✅",
@@ -671,18 +679,13 @@ platform :android do
         testers: options[:testersAndroid]
       )
     end
-    if options[:firebase]
-      upload_firebase(
-        app: ENV['FIREBASE_ANDROID_APP'],
-        service_credentials_file: ENV['FIREBASE_SERVICE_ACCOUNT_FILE'],
-        file: file,
-        notes: options[:notes] || "Fastlane build",
-        testers: options[:testersAndroid],
-        groups: options[:groupsAndroid],
-      )
+    if options[:firebase] && !options[:apkPath]
+      upload_firebase_android(file: file, options: options)
     end
     if options[:distribute] == 'store' && options[:aabPath]
       FileUtils.cp(Actions.lane_context[SharedValues::GRADLE_AAB_OUTPUT_PATH], options[:aabPath])
+    elsif options[:firebase] && options[:apkPath]
+      FileUtils.cp(file, options[:apkPath])
     else
       upload_play_store_binary if options[:distribute] == 'store'
       send_android_success(
@@ -734,6 +737,29 @@ platform :android do
       color: '#00C40F',
       mention_users: ENV['DISCORD_MENTION_USERS'],
       fields: fields,
+    )
+  end
+
+  private_lane :upload_firebase_android do |options|
+    upload_firebase(
+      app: ENV['FIREBASE_ANDROID_APP'],
+      service_credentials_file: ENV['FIREBASE_SERVICE_ACCOUNT_FILE'],
+      file: options[:file],
+      notes: options[:options][:notes] || "Fastlane build",
+      testers: options[:options][:testersAndroid],
+      groups: options[:options][:groupsAndroid],
+    )
+  end
+
+  desc "Upload a built APK to Firebase App Distribution"
+  lane :upload_apk do |options|
+    local_version = get_local_version(options[:json_file], options[:client], 'android')
+    upload_firebase_android(file: options[:apk], options: options)
+    send_android_success(
+      version: local_version["version"],
+      build: local_version["build"],
+      env: options[:env],
+      google_console: nil,
     )
   end
 
@@ -793,7 +819,8 @@ platform :android do
 
   error do |lane, exception|
     puts exception
-    next if lane == :upload_aab && ENV['UPLOAD_FINAL_ATTEMPT'] != 'true'
+    upload_lane = [:upload_aab, :upload_apk].include?(lane)
+    next if upload_lane && ENV['UPLOAD_FINAL_ATTEMPT'] != 'true'
     error_fields = []
     if ENV['GOOGLE_CONSOLE_LINK'] && !ENV['GOOGLE_CONSOLE_LINK'].empty?
       error_fields << {
@@ -804,7 +831,7 @@ platform :android do
     end
     send_message(
       title: "#{ENV['CLIENT']} android",
-      description: "#{lane == :upload_aab ? 'Upload failed' : 'Failure'} ❌ #{exception}",
+      description: "#{upload_lane ? 'Upload failed' : 'Failure'} ❌ #{exception}",
       color: '#E70000',
       mention_users: ENV['DISCORD_MENTION_USERS'],
       fields: error_fields,

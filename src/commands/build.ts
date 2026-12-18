@@ -13,7 +13,7 @@ import {
   getJsonFile,
   getTesterGroups,
 } from '../utils/common';
-import { DEFERRED_UPLOADS } from '../utils/uploads';
+import { getDeferredUpload } from '../utils/uploads';
 
 inquirer.registerPrompt(
   'checkbox-plus',
@@ -349,8 +349,7 @@ hello world from ./src/build.ts!
     const uploads: Promise<number>[] = [];
     const cwd = process.cwd();
     for (const t of target) {
-      const deferred =
-        otherParams.distribute === 'store' ? DEFERRED_UPLOADS[t] : undefined;
+      const deferred = getDeferredUpload(otherParams, t);
       const artifactPath = deferred
         ? path.join(
             os.tmpdir(),
@@ -622,8 +621,11 @@ hello world from ./src/build.ts!
 
     this.buildTotal = (client ? client.length : 1) * target.length;
     this.updateStatus();
-    if (otherParams.distribute === 'store') {
-      this.uploadTotal = (client ? client.length : 1) * target.length;
+    const deferredTargets = target.filter(
+      (t: string) => getDeferredUpload(otherParams, t) !== undefined,
+    );
+    if (deferredTargets.length > 0) {
+      this.uploadTotal = (client ? client.length : 1) * deferredTargets.length;
       this.uploadLog = path.join(process.cwd(), 'fastlane/logs/upload.log');
       fs.mkdirSync(path.dirname(this.uploadLog), { recursive: true });
       fs.writeFileSync(this.uploadLog, '');
